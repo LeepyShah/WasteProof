@@ -78,10 +78,6 @@ export default function AppShell({ role, children }: { role: Role; children: Rea
           </div>
         </div>
       </header>
-      {/* Hackathon rule: label demo / made-up data. */}
-      <div className="no-print relative z-10 border-b border-amber-200 bg-amber-50 px-4 py-1.5 text-center text-[11px] font-semibold text-amber-900">
-        {t("Demo prototype — sample sites, organisations and entries. Not real records.")}
-      </div>
       <main className="relative z-10 mx-auto max-w-7xl px-4 pb-28 pt-6 sm:px-6 md:pb-12 lg:px-8 lg:pt-10">{children}</main>
       <nav className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-emerald-900/10 bg-white/95 backdrop-blur-xl md:hidden">
         <div className="mx-auto flex max-w-md justify-around px-2 py-2">

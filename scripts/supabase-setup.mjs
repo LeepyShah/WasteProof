@@ -18,7 +18,8 @@ const URL = get("NEXT_PUBLIC_SUPABASE_URL"), SERVICE = get("SUPABASE_SERVICE_ROL
 if (!URL || !SERVICE) { console.error("Set NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in .env.local first."); process.exit(1); }
 const sb = createClient(URL, SERVICE, { auth: { persistSession: false } });
 const FORCE = process.argv.includes("--force");
-const PASSWORD = get("DEMO_PASSWORD") || "WasteProof@2026";
+// Must match the one-click demo sign-in on the home page (NEXT_PUBLIC_DEMO_PASSWORD).
+const PASSWORD = get("NEXT_PUBLIC_DEMO_PASSWORD") || get("DEMO_PASSWORD") || "WasteProof@2026";
 
 // 1) Schema present?
 const probe = await sb.from("sites").select("id").limit(1);

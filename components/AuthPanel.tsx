@@ -68,6 +68,7 @@ export function AuthPanel() {
     );
 
   return (
+    <>
     <form onSubmit={submit} className="rise space-y-4 rounded-2xl border border-[#E2EBE1] bg-[#F8FAF7]/90 p-5">
       <div className="flex gap-1 rounded-full border border-[#E2EBE1] bg-white p-1 text-sm font-bold">
         {(["in", "up"] as const).map((m) => (
@@ -94,7 +95,58 @@ export function AuthPanel() {
       <Button type="submit" disabled={busy} className="h-12 w-full rounded-full bg-[#1B4332] text-base hover:bg-[#2D6A4F]">
         {busy ? "…" : mode === "in" ? t("Sign in") : t("Create account")}
       </Button>
-      <p className="text-xs text-[#849B8F]">{t("Each login belongs to one site or one taker. Demo logins are listed in the README.")}</p>
+      <p className="text-xs text-[#849B8F]">{t("Each login belongs to one site or one taker.")}</p>
     </form>
+    <DemoAccounts onSignIn={async (email) => {
+      if (!supabase) return;
+      setBusy(true);
+      try {
+        const { error } = await supabase.auth.signInWithPassword({ email, password: DEMO_PASSWORD });
+        if (error) throw new Error(`${error.message} — run "npm run supabase:setup" to create the demo logins.`);
+        await refreshAccount();
+      } catch (err) {
+        toast.error((err as Error).message);
+      } finally {
+        setBusy(false);
+      }
+    }} busy={busy} />
+    </>
+  );
+}
+
+// Demo logins created by scripts/supabase-setup.mjs (public on purpose: judges need a demo login).
+const DEMO_PASSWORD = process.env.NEXT_PUBLIC_DEMO_PASSWORD || "WasteProof@2026";
+export const demoEmail = (orgId: string) => `${orgId.replace(/^(site|tk)-/, "")}@example.com`;
+
+/** The sample organisations, one click to sign in as each (like the demo picker). */
+function DemoAccounts({ onSignIn, busy }: { onSignIn: (email: string) => void; busy: boolean }) {
+  const { meta } = usePersona();
+  if (!meta) return null;
+  const groups = [
+    { title: "I give waste", icon: Building2, people: meta.givers.filter((g) => g.demo) },
+    { title: "I take waste", icon: Truck, people: meta.takers.filter((t) => t.demo) },
+  ];
+  return (
+    <div className="rise space-y-3 rounded-2xl border border-[#E2EBE1] bg-[#F8FAF7]/90 p-5">
+      <div>
+        <h2 className="font-display text-lg font-extrabold">Demo accounts</h2>
+        <p className="text-xs text-[#526D60]">Sample organisations for trying the app — one click signs you in. Password for all: <span className="font-mono">{DEMO_PASSWORD}</span></p>
+      </div>
+      {groups.map(({ title, icon: Icon, people }) => people.length > 0 && (
+        <div key={title} className="space-y-1.5">
+          <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#526D60]"><Icon className="h-3.5 w-3.5" />{title}</p>
+          {people.map((p) => (
+            <button key={p.id} type="button" disabled={busy} onClick={() => onSignIn(demoEmail(p.id))}
+              className="flex w-full items-center gap-3 rounded-xl border border-[#E2EBE1] bg-white p-2.5 text-left transition-colors hover:border-[#2D6A4F] disabled:opacity-50">
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-bold">{p.org}</span>
+                <span className="block truncate font-mono text-[11px] text-[#526D60]">{demoEmail(p.id)}</span>
+              </span>
+              <span className="shrink-0 text-xs font-semibold text-[#1B4332]">Sign in as →</span>
+            </button>
+          ))}
+        </div>
+      ))}
+    </div>
   );
 }

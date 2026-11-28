@@ -61,8 +61,8 @@ npm run dev                     # http://localhost:3000
 1. Create a free project at [supabase.com](https://supabase.com).
 2. **SQL Editor** → paste and run [`supabase/schema.sql`](supabase/schema.sql) (tables + row-level security; safe to re-run).
 3. **Project Settings → API**: put `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` in `.env.local` (the service key stays on the server — never commit it).
-4. `npm run supabase:setup` — uploads `data/db.json` and creates demo logins: `greenvalley@example.com`, `lotus@example.com`, `sunrise@example.com`, `cleanearth@example.com`, `mitti@example.com`, `seva@example.com` (password `WasteProof@2026`, or set `DEMO_PASSWORD`).
-5. Restart `npm run dev`. The home page now shows **Sign in / Create account**.
+4. `npm run supabase:setup` — uploads `data/db.json` and creates demo logins: `greenvalley@example.com`, `lotus@example.com`, `sunrise@example.com`, `cleanearth@example.com`, `mitti@example.com`, `seva@example.com` (password `WasteProof@2026`, or set `NEXT_PUBLIC_DEMO_PASSWORD`).
+5. Restart `npm run dev`. The home page now shows **Sign in / Create account**, with a **Demo accounts** list underneath (one click signs in as each sample organisation — handy for judges). Organisations people register themselves are not listed.
 
 ### Demo walkthrough
 

@@ -18,6 +18,7 @@ interface CollectBody {
   payment_method?: "upi" | "cash" | null;
   payment_ref?: string | null;
   note?: string;
+  giver_agreed?: boolean; // required: the giver agreed to this weight and amount
 }
 
 // Plan §3 step 5: the pickup record saves who took it, when, the weight and any money paid.
@@ -25,7 +26,10 @@ export const POST = route<{ params: Promise<{ id: string }> }>(async (req, { par
   const { id } = await params;
   const b = await body<CollectBody>(req);
   if (!b.collected_by?.trim()) throw new HttpError(422, "Who collected it?");
-  if (!(Number(b.actual_weight) > 0)) throw new HttpError(422, "Weight must be above 0");
+  // Weight: required for per-kg items (checked below); optional for one-total-amount items.
+  const hasWeight = !(b.actual_weight === null || b.actual_weight === undefined || (b.actual_weight as unknown) === "");
+  if (hasWeight && !(Number(b.actual_weight) > 0)) throw new HttpError(422, "Weight must be above 0");
+  if (b.giver_agreed !== true) throw new HttpError(422, "Confirm that the giver agreed to this weight and amount");
   if (b.amount != null && !(Number(b.amount) >= 0)) throw new HttpError(422, "Amount can't be negative");
   if (b.payment_method != null && b.payment_method !== "upi" && b.payment_method !== "cash") throw new HttpError(422, "Payment method must be UPI or cash");
 
@@ -41,9 +45,13 @@ export const POST = route<{ params: Promise<{ id: string }> }>(async (req, { par
     item.status = "collected";
     item.collected_by = b.collected_by.trim();
     item.collected_at = at.toISOString();
-    item.actual_weight = Math.round(Number(b.actual_weight) * 10) / 10;
-    item.actual_is_estimated = b.actual_is_estimated === true;
-    item.amount = b.amount == null ? null : Number(b.amount);
+    const perKg = item.offer_mode === "per_kg" && item.offer_rate != null;
+    if (perKg && !hasWeight) throw new HttpError(422, "This item is sold per kg — enter the actual weight");
+    item.actual_weight = hasWeight ? Math.round(Number(b.actual_weight) * 10) / 10 : null;
+    item.actual_is_estimated = hasWeight && b.actual_is_estimated === true;
+    // Per kg: the server calculates the final amount (rate × actual weight); otherwise it's what was entered.
+    item.amount = perKg ? Math.round(item.offer_rate! * item.actual_weight!) : b.amount == null ? null : Number(b.amount);
+    item.giver_agreed = true;
     item.collection_note = (b.note || "").slice(0, 500);
     // Nothing to pay → no payment status. Otherwise paid now, or "unpaid" to be settled later.
     if (!item.amount) {
@@ -58,6 +66,6 @@ export const POST = route<{ params: Promise<{ id: string }> }>(async (req, { par
       item.payment_status = "unpaid";
     }
     const money = item.amount ? ` · ${inr(item.amount)} ${item.payment_status === "paid" ? "paid" : "to pay"}` : "";
-    notifyOther(db, item, b.by, "collected", () => `Pickup recorded: ${item.category} from ${item.site_name}, ${kg(item.actual_weight)}${money}.`);
+    notifyOther(db, item, b.by, "collected", () => `Pickup recorded: ${item.category} from ${item.site_name}${item.actual_weight != null ? `, ${kg(item.actual_weight)}` : ""}${money}.`);
   });
 });

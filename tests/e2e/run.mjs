@@ -28,7 +28,7 @@ const hadDb = fs.existsSync(db);
 if (hadDb) fs.copyFileSync(db, backup);
 let failed = 0;
 try {
-  for (const suite of ["plan-rules.mjs", "registration-prices.mjs", "handover.mjs", "edit-and-ai.mjs", "comms-payments.mjs"]) {
+  for (const suite of ["plan-rules.mjs", "registration-prices.mjs", "handover.mjs", "edit-and-ai.mjs", "comms-payments.mjs", "unknown-weight.mjs"]) {
     const args = [path.join(here, suite), base, ...(suite === "edit-and-ai.mjs" && img ? [img] : [])];
     let out;
     try {

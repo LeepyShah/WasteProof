@@ -12,16 +12,23 @@ import { useActivePersona, useMeta } from "@/components/PersonaContext";
 import { DirectionsLink, WasteMap } from "@/components/Maps";
 import { fmtKm, hasLoc, km } from "@/lib/geo";
 import { useT } from "@/lib/i18n";
+import { awaitingText, sumWeights } from "@/lib/weight";
 import { api } from "@/lib/api";
 import { WET } from "@/lib/constants";
-import { fmtDate, kg, priceRange, slug, today } from "@/lib/utils";
+import { fmtDate, inr, kg, priceRange, slug, today } from "@/lib/utils";
 import type { WasteItem } from "@/lib/types";
 
 /** Prefill an offer with what the site expects (blank when open to offers). */
 const initialOffer = (i: WasteItem): Offer => ({
+  mode: i.est_weight == null && i.expected_min == null ? "per_kg" : "total",
+  rate: "",
   min: i.expected_min == null ? "" : String(i.expected_min),
   max: i.expected_max == null ? "" : String(i.expected_max),
 });
+
+/** "~45 kg" or "~45 kg + 2 to be weighed" — unknown weights are never counted as 0. */
+const weightSummary = (w: { kg: number; unknown: number }) =>
+  [w.kg > 0 || !w.unknown ? `~${kg(w.kg)}` : "", w.unknown ? `${w.unknown} to be weighed` : ""].filter(Boolean).join(" + ");
 
 export default function Marketplace() {
   const persona = useActivePersona();
@@ -87,7 +94,7 @@ export default function Marketplace() {
   const setOffer = (id: string, k: keyof Offer, v: string) => setOffers((o) => ({ ...o, [id]: { ...o[id], [k]: v } }));
   const clear = () => { setOffers({}); setSiteId(null); };
 
-  const totalKg = shown.reduce((s, i) => s + i.est_weight, 0);
+  const shownW = sumWeights(shown);
 
   return (
     <>
@@ -115,7 +122,7 @@ export default function Marketplace() {
         <div className="flex items-center gap-6 rounded-2xl border border-[#E2EBE1] bg-white p-5 lg:col-span-5">
           <div><p className="text-xs uppercase tracking-[0.18em] text-[#526D60]">{t("Sites")}</p><p className="font-mono text-3xl font-black">{groups.length}</p></div>
           <div><p className="text-xs uppercase tracking-[0.18em] text-[#526D60]">{t("Items")}</p><p className="font-mono text-3xl font-black">{shown.length}</p></div>
-          <div><p className="text-xs uppercase tracking-[0.18em] text-[#526D60]">{t("Est. total")}</p><p className="font-mono text-3xl font-black">{kg(totalKg)}</p></div>
+          <div><p className="text-xs uppercase tracking-[0.18em] text-[#526D60]">{t("Est. total")}</p><p className="font-mono text-3xl font-black">{kg(shownW.kg)}</p>{shownW.unknown > 0 && <p className="text-[11px] text-sky-800">+ {awaitingText(shownW.unknown)}</p>}</div>
         </div>
         <div className="lg:col-span-7"><SafetyNote kind="booking" compact /></div>
       </div>
@@ -129,7 +136,7 @@ export default function Marketplace() {
               if (!hasLoc(s)) return [];
               const d = distTo(s.id);
               return [{ id: s.id, lat: s.lat!, lng: s.lng!, label: s.org, badge: g.length, kind: "site" as const,
-                sub: `${g.length} item${g.length > 1 ? "s" : ""} · ~${kg(g.reduce((a, i) => a + i.est_weight, 0))}${d != null ? ` · ${fmtKm(d)} km` : ""}`,
+                sub: `${g.length} item${g.length > 1 ? "s" : ""} · ${weightSummary(sumWeights(g))}${d != null ? ` · ${fmtKm(d)} km` : ""}`,
                 openLabel: "Show items", onOpen: () => { setQ(s.org); setView("list"); } }];
             }),
           ]} />
@@ -161,7 +168,7 @@ export default function Marketplace() {
                   {group.map((i) => {
                     const on = active && !!offers[i.id];
                     const o = offers[i.id];
-                    const bad = on && o && o.min !== "" && o.max !== "" && Number(o.min) > Number(o.max);
+                    const bad = on && o && o.mode === "total" && o.min !== "" && o.max !== "" && Number(o.min) > Number(o.max);
                     return (
                       <li key={i.id} className={`flex flex-wrap items-start gap-3 px-4 py-3 ${on ? "bg-[#F1F8F2]" : ""}`}>
                         <Checkbox checked={on} onCheckedChange={() => toggle(i)} className="mt-1" aria-label={`Select ${i.category}`} />
@@ -177,11 +184,29 @@ export default function Marketplace() {
                           <p className="font-mono text-sm font-bold">{priceRange(i.expected_min, i.expected_max)}</p>
                         </div>
                         {on && o && (
-                          <div className="flex w-full items-center justify-end gap-2 pl-7 sm:pl-0">
-                            <span className="text-xs font-semibold text-[#1B4332]">{t("Your offer ₹")}</span>
-                            <Input type="number" min="0" inputMode="numeric" placeholder={t("from")} value={o.min} onChange={(e) => setOffer(i.id, "min", e.target.value)} className={`h-9 w-24 font-mono ${bad ? "border-red-400" : ""}`} aria-label="Offer from" />
-                            <span className="text-xs text-slate-400">{t("to")}</span>
-                            <Input type="number" min="0" inputMode="numeric" placeholder={t("to")} value={o.max} onChange={(e) => setOffer(i.id, "max", e.target.value)} className={`h-9 w-24 font-mono ${bad ? "border-red-400" : ""}`} aria-label="Offer to" />
+                          <div className="flex w-full flex-wrap items-center justify-end gap-2 pl-7 sm:pl-0">
+                            {/* Offer either one total amount, or a rate per kg (paid on the weight at pickup). */}
+                            <div className="inline-flex rounded-full border border-[#E2EBE1] bg-white p-0.5 text-xs font-semibold" role="group" aria-label="Offer type">
+                              {([["total", "Total ₹"], ["per_kg", "₹ per kg"]] as const).map(([m, label]) => (
+                                <button key={m} type="button" onClick={() => setOffer(i.id, "mode", m)} aria-pressed={o.mode === m}
+                                  className={`rounded-full px-2.5 py-1 ${o.mode === m ? "bg-[#1B4332] text-emerald-50" : "text-slate-600"}`}>{label}</button>
+                              ))}
+                            </div>
+                            {o.mode === "per_kg" ? (
+                              <>
+                                <span className="text-xs font-semibold text-[#1B4332]">₹</span>
+                                <Input type="number" min="0" step="0.5" inputMode="decimal" placeholder="rate" value={o.rate} onChange={(e) => setOffer(i.id, "rate", e.target.value)}
+                                  className={`h-9 w-20 font-mono ${o.rate !== "" && !(Number(o.rate) > 0) ? "border-red-400" : ""}`} aria-label="Rate per kg" />
+                                <span className="text-xs text-slate-500">/kg{i.est_weight != null && Number(o.rate) > 0 ? ` ≈ ${inr(Number(o.rate) * i.est_weight)}` : " × weight at pickup"}</span>
+                              </>
+                            ) : (
+                              <>
+                                <span className="text-xs font-semibold text-[#1B4332]">{t("Your offer ₹")}</span>
+                                <Input type="number" min="0" inputMode="numeric" placeholder={t("from")} value={o.min} onChange={(e) => setOffer(i.id, "min", e.target.value)} className={`h-9 w-24 font-mono ${bad ? "border-red-400" : ""}`} aria-label="Offer from" />
+                                <span className="text-xs text-slate-400">{t("to")}</span>
+                                <Input type="number" min="0" inputMode="numeric" placeholder={t("to")} value={o.max} onChange={(e) => setOffer(i.id, "max", e.target.value)} className={`h-9 w-24 font-mono ${bad ? "border-red-400" : ""}`} aria-label="Offer to" />
+                              </>
+                            )}
                           </div>
                         )}
                       </li>
@@ -200,7 +225,7 @@ export default function Marketplace() {
             <div className="min-w-0 flex-1">
               <p className="text-sm font-bold">{selectedItems.length} item{selectedItems.length > 1 ? "s" : ""} from {selectedItems[0].site_name}</p>
               <p className="font-mono text-xs text-[#526D60]">
-                ~{kg(totals.kg)} · expected {totals.expected} · your offer <b className="text-[#1B4332]">{totals.offered}</b>
+                {weightSummary({ kg: totals.kg, unknown: totals.unknownKg })} · expected {totals.expected} · your offer <b className="text-[#1B4332]">{totals.offered}</b>
               </p>
             </div>
             <Button variant="ghost" onClick={clear} className="rounded-full" aria-label={t("Clear selection")}><X className="h-4 w-4" />{t("Clear")}</Button>

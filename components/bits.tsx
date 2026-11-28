@@ -28,11 +28,20 @@ export const StatusBadge = ({ status }: { status: Status }) => {
  * Plan §5: label any weight that didn't come off a scale as estimated.
  * After pickup the taker's weight wins; before it, the site's weight is shown.
  */
-export const WeightTag = ({ item }: { item: Pick<WasteItem, "actual_weight" | "actual_is_estimated" | "est_weight" | "is_estimated" | "bag_count"> }) => {
+export const WeightTag = ({ item }: { item: Pick<WasteItem, "actual_weight" | "actual_is_estimated" | "est_weight" | "is_estimated" | "bag_count"> & { status?: WasteItem["status"] } }) => {
   const atPickup = item.actual_weight != null;
   const estimated = atPickup ? item.actual_is_estimated : item.is_estimated;
   const value = atPickup ? item.actual_weight : item.est_weight;
   const t = useT();
+  // No weight known yet: say so — never show "0 kg".
+  if (value == null)
+    return (
+      <span title="The giver didn't know the weight" className="inline-flex items-center gap-1 rounded-md border border-dashed border-sky-300 bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-900">
+        <Scale className="h-3 w-3" />
+        {item.status === "collected" ? t("Weight not recorded") : t("Weight: to be checked at pickup")}
+        {item.bag_count ? <span className="text-[10px] font-normal opacity-80">· {item.bag_count} {t(item.bag_count === 1 ? "bag" : "bags")}</span> : null}
+      </span>
+    );
   const label = t(estimated ? "est." : atPickup ? "weighed at pickup" : "weighed");
   return (
     <span title={atPickup ? "Weight recorded at pickup" : "Weight recorded by the site"}

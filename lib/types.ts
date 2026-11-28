@@ -89,7 +89,7 @@ export interface Purchase {
   site_id: string;
   site_name: string;
   category: string;
-  weight: number;
+  weight: number | null;
   weight_estimated: boolean;
   paid: number | null;
   payment_status: "unpaid" | "paid" | null;
@@ -100,7 +100,7 @@ export interface PurchasesResponse {
   month: string;
   rows: Purchase[];
   by_category: { category: string; weight: number; paid: number; count: number }[];
-  totals: { weight: number; paid: number; count: number; unpaid_count: number };
+  totals: { weight: number; paid: number; count: number; unpaid_count: number; awaiting_weight: number };
 }
 
 export interface WasteItem {
@@ -110,7 +110,7 @@ export interface WasteItem {
   site_area: string;
   date: string; // YYYY-MM-DD
   category: string;
-  est_weight: number;
+  est_weight: number | null; // null = the giver doesn't know the weight; it's checked at pickup
   is_estimated: boolean; // true = no scale, weight is a guess
   bag_count: number | null; // bags/bins, for sites without a scale
   notes: string;
@@ -131,6 +131,10 @@ export interface WasteItem {
   expected_max: number | null;
   offered_min: number | null;
   offered_max: number | null;
+  // How the taker priced it: one total amount (offered_min/max) or a rate per kg (offer_rate).
+  offer_mode?: "per_kg" | "total" | null;
+  offer_rate?: number | null; // ₹ per kg — final amount = rate × actual weight
+  giver_agreed?: boolean | null; // at pickup: the giver agreed to the weight and amount
   booking_id: string | null; // items requested together share one id
   // Handover plan for a booking. "pickup" = taker comes to the site; "dropoff" = site brings it to the taker.
   handover_mode: HandoverMode | null;
@@ -168,6 +172,7 @@ export interface Stats {
     scheduled_days: number; // past + today pickup days this month
     pickup_days_done: number;
     logged_days: number;
+    awaiting_weight: number; // entries with no known weight yet (not counted as 0 kg)
     amount: number;
     diversion_rate: number;
     weight_accuracy: number | null;

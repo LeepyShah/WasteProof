@@ -68,7 +68,7 @@ ok(r.s === 422, `past date rejected → "${r.d.detail}"`);
 // Cancel clears the plan; collecting keeps the mode
 r = await j("POST", `/waste/${wet.id}/cancel-booking`);
 ok(r.s === 200 && r.d.handover_mode === null && r.d.schedule_status === null && r.d.pickup_time_from === null, "cancel clears the handover plan");
-r = await j("POST", `/waste/${paper.id}/collect`, { collected_by: "Site staff (dropped off)", actual_weight: 7.8, amount: 60 });
+r = await j("POST", `/waste/${paper.id}/collect`, { giver_agreed: true, collected_by: "Site staff (dropped off)", actual_weight: 7.8, amount: 60 });
 ok(r.s === 200 && r.d.handover_mode === "dropoff", "collection keeps how it was handed over (drop-off)");
 r = await j("POST", `/waste/${wet.id}/schedule`, { by: "giver", actor_id: S, mode: "pickup", date: today });
 ok(r.s === 409, "can't schedule an item that isn't booked");

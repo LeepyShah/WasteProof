@@ -41,7 +41,7 @@ export function WasteCard({ item, actions, index = 0 }: { item: WasteItem; actio
         {item.notes && <p className="line-clamp-2 text-sm text-slate-600">{item.notes}</p>}
         <p className="flex flex-wrap gap-x-3 gap-y-0.5 font-mono text-xs text-slate-600">
           <span><span className="font-sans text-[10px] font-semibold uppercase tracking-wider text-slate-400">{t("Expected")} </span>{priceRange(item.expected_min, item.expected_max)}</span>
-          {booked && <span><span className="font-sans text-[10px] font-semibold uppercase tracking-wider text-slate-400">{t("Offered")} </span>{priceRange(item.offered_min, item.offered_max, "—")}</span>}
+          {booked && <span><span className="font-sans text-[10px] font-semibold uppercase tracking-wider text-slate-400">{t("Offered")} </span>{item.offer_mode === "per_kg" && item.offer_rate != null ? `₹${item.offer_rate}/kg` : priceRange(item.offered_min, item.offered_max, "—")}</span>}
         </p>
         {item.category === WET && item.date < today() && (item.status === "available" || item.status === "logged") && (
           <p className="flex items-center gap-1.5 rounded-lg bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900">

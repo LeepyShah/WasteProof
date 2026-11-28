@@ -10,21 +10,35 @@ import { CategoryBadge, SafetyNote } from "@/components/bits";
 import { useActivePersona } from "@/components/PersonaContext";
 import { api, errMsg } from "@/lib/api";
 import { RESTRICTED, WET } from "@/lib/constants";
-import { kg, priceRange, today, tomorrow } from "@/lib/utils";
+import { inr, kg, priceRange, today, tomorrow } from "@/lib/utils";
+import { sumWeights } from "@/lib/weight";
 import { HandoverFields, handoverInvalid, type HandoverValue } from "@/components/Handover";
 import type { Taker, WasteItem } from "@/lib/types";
 import { useT } from "@/lib/i18n";
 
-export type Offer = { min: string; max: string };
+/** A taker's offer for one item: one total amount (min–max) or a rate per kg. */
+export type Offer = { mode: "total" | "per_kg"; min: string; max: string; rate: string };
 
 const num = (s: string) => (s.trim() === "" ? null : Number(s));
 
-/** The offer that will actually be sent: blank → the site's expected range (as the server does). */
+/** The total-amount offer that will actually be sent: blank → the site's expected range (as the server does). */
 export function effectiveOffer(i: WasteItem, o?: Offer): [number | null, number | null] {
+  if (o?.mode === "per_kg") return [null, null];
   const a = o ? num(o.min) : null;
   const b = o ? num(o.max) : null;
   if (a == null && b == null) return [i.expected_min, i.expected_max];
   return [a ?? b, b ?? a];
+}
+
+/** Human text of an offer, e.g. "₹10/kg ≈ ₹80" or "₹10/kg × weight at pickup". */
+export function offerText(i: WasteItem, o: Offer | undefined, open = "Discuss at pickup") {
+  if (o?.mode === "per_kg") {
+    const r = num(o.rate);
+    if (r == null) return "₹ —/kg";
+    return i.est_weight != null ? `₹${r}/kg ≈ ${inr(r * i.est_weight)}` : `₹${r}/kg × weight at pickup`;
+  }
+  const [a, b] = effectiveOffer(i, o);
+  return priceRange(a, b, open);
 }
 
 /** Sum a list of ranges; ranges that are null ("open to offers") are counted separately. */
@@ -41,13 +55,21 @@ function sumRanges(ranges: [number | null, number | null][]) {
 
 export function offerTotals(items: WasteItem[], offers: Record<string, Offer>) {
   const invalid = items.some((i) => {
-    const [a, b] = effectiveOffer(i, offers[i.id]);
+    const o = offers[i.id];
+    if (o?.mode === "per_kg") { const r = num(o.rate); return r == null || !(r > 0) || !Number.isFinite(r); }
+    const [a, b] = effectiveOffer(i, o);
     return (a != null && (a < 0 || !Number.isFinite(a))) || (b != null && (b < 0 || !Number.isFinite(b))) || (a != null && b != null && a > b);
   });
+  const perKg = items.filter((i) => offers[i.id]?.mode === "per_kg");
+  const totalItems = items.filter((i) => offers[i.id]?.mode !== "per_kg");
+  const w = sumWeights(items);
+  const base = totalItems.length ? sumRanges(totalItems.map((i) => effectiveOffer(i, offers[i.id]))) : "";
+  const perKgText = perKg.length ? `${perKg.length} per kg (paid on actual weight)` : "";
   return {
-    kg: items.reduce((s, i) => s + i.est_weight, 0),
+    kg: w.kg,
+    unknownKg: w.unknown, // items whose weight is checked at pickup — not counted as 0
     expected: sumRanges(items.map((i) => [i.expected_min, i.expected_max])),
-    offered: sumRanges(items.map((i) => effectiveOffer(i, offers[i.id]))),
+    offered: [base, perKgText].filter(Boolean).join(" + ") || "Free",
     invalid,
   };
 }
@@ -98,7 +120,8 @@ function RequestForm({ items, offers, onDone }: { items: WasteItem[]; offers: Re
         note,
         items: items.map((i) => {
           const o = offers[i.id];
-          return { id: i.id, offered_min: o ? num(o.min) : null, offered_max: o ? num(o.max) : null };
+          if (o?.mode === "per_kg") return { id: i.id, offer_mode: "per_kg", offer_rate: num(o.rate) };
+          return { id: i.id, offer_mode: "total", offered_min: o ? num(o.min) : null, offered_max: o ? num(o.max) : null };
         }),
       });
       toast.success(`Requested ${items.length} item${items.length > 1 ? "s" : ""}. The site can see your offer.`);
@@ -120,13 +143,12 @@ function RequestForm({ items, offers, onDone }: { items: WasteItem[]; offers: Re
           </thead>
           <tbody className="divide-y divide-[#E2EBE1]">
             {items.map((i) => {
-              const [a, b] = effectiveOffer(i, offers[i.id]);
               return (
                 <tr key={i.id}>
                   <td className="px-3 py-2"><CategoryBadge category={i.category} /></td>
-                  <td className="px-3 py-2 font-mono text-xs">{i.is_estimated ? "~" : ""}{kg(i.est_weight)}</td>
+                  <td className="px-3 py-2 font-mono text-xs">{i.est_weight == null ? <span className="font-sans text-sky-800">to be checked</span> : `${i.is_estimated ? "~" : ""}${kg(i.est_weight)}`}</td>
                   <td className="px-3 py-2 font-mono text-xs">{priceRange(i.expected_min, i.expected_max)}</td>
-                  <td className="px-3 py-2 font-mono text-xs font-bold">{priceRange(a, b, "Discuss at pickup")}</td>
+                  <td className="px-3 py-2 font-mono text-xs font-bold">{offerText(i, offers[i.id])}</td>
                 </tr>
               );
             })}

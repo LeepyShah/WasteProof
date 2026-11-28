@@ -37,7 +37,7 @@ export async function sbLoad(): Promise<{ db: DB; snap: Snapshot }> {
   const [sites, takers, waste, notifications, messages] = await Promise.all(
     (Object.values(TABLES) as string[]).map((t) => fetchAll(t)),
   );
-  const db = { version: 5, sites, takers, waste, notifications, messages } as unknown as DB;
+  const db = { version: 6, sites, takers, waste, notifications, messages } as unknown as DB;
   db.notifications.sort((a, b) => a.created_at.localeCompare(b.created_at));
   db.messages.sort((a, b) => a.created_at.localeCompare(b.created_at));
   const snap = {} as Snapshot;

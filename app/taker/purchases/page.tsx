@@ -23,7 +23,7 @@ export default function Purchases() {
   const csv = () => {
     if (!data) return;
     const head = ["Date", "Site", "Waste type", "Weight (kg)", "Weight estimated", "Paid (INR)"];
-    const rows = data.rows.map((r) => [r.date, r.site_name, r.category, r.weight, r.weight_estimated ? "yes" : "no", r.paid ?? ""]);
+    const rows = data.rows.map((r) => [r.date, r.site_name, r.category, r.weight ?? "not recorded", r.weight == null ? "" : r.weight_estimated ? "yes" : "no", r.paid ?? ""]);
     const text = [head, ...rows].map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([text], { type: "text/csv" }));
@@ -62,7 +62,7 @@ export default function Purchases() {
                       <td className="px-5 py-2.5 font-mono text-xs">{fmtDate(r.date)}</td>
                       <td className="px-5 py-2.5 text-xs">{r.site_name}</td>
                       <td className="px-5 py-2.5"><CategoryBadge category={r.category} /></td>
-                      <td className="px-5 py-2.5 font-mono text-xs">{r.weight_estimated ? "~" : ""}{kg(r.weight)}</td>
+                      <td className="px-5 py-2.5 font-mono text-xs">{r.weight == null ? <span className="font-sans text-slate-400">not recorded</span> : <>{r.weight_estimated ? "~" : ""}{kg(r.weight)}</>}</td>
                       <td className="px-5 py-2.5 font-mono text-xs">
                         {r.paid != null ? inr(r.paid) : <span className="text-slate-400">{t("no charge")}</span>}
                         {r.paid ? <span className={`ml-1.5 rounded-full px-1.5 py-px font-sans text-[9px] font-bold uppercase ${r.payment_status === "paid" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}>{r.payment_status === "paid" ? (r.payment_method === "upi" ? "UPI" : r.payment_method === "cash" ? "cash" : "paid") : "to pay"}</span> : null}
@@ -96,6 +96,7 @@ export default function Purchases() {
           <p className="text-xs text-[#526D60] lg:col-span-12">
             Amounts are what users entered at pickup, not proof of payment. Weights marked “~” were estimated (no scale).
             {data.totals.unpaid_count > 0 && ` ${data.totals.unpaid_count} pickup${data.totals.unpaid_count > 1 ? "s were" : " was"} free.`}
+            {data.totals.awaiting_weight > 0 && ` ${data.totals.awaiting_weight} sold as one total amount without a weight — not included in the kg total.`}
           </p>
         </div>
       )}

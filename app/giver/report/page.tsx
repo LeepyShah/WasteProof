@@ -10,13 +10,14 @@ import { CATEGORY, STATUS } from "@/lib/wp";
 import { fmtDateTime, fmtMonth, inr, kg, priceRange, thisMonth } from "@/lib/utils";
 import { WEEKDAYS } from "@/lib/dates";
 import type { Stats } from "@/lib/types";
+import { awaitingText } from "@/lib/weight";
 
 const downloadCsv = (s: Stats, org: string) => {
   const head = ["Date", "Waste type", "Site kg", "Site kg estimated", "Bags/bins", "Pickup kg", "Pickup kg estimated", "Status", "Booked by", "Collected by", "Collected at", "Expected (INR)", "Offered (INR)", "Final (INR)", "Notes", "AI identified", "Restored after missed at"];
   const rows = s.items.map((i) => [
-    i.date, i.category, i.est_weight, i.is_estimated ? "yes" : "no", i.bag_count ?? "",
+    i.date, i.category, i.est_weight ?? "unknown", i.est_weight == null ? "" : i.is_estimated ? "yes" : "no", i.bag_count ?? "",
     i.actual_weight ?? "", i.actual_weight == null ? "" : i.actual_is_estimated ? "yes" : "no",
-    STATUS[i.status].label, i.booked_by_name || "", i.collected_by || "", i.collected_at || "", priceRange(i.expected_min, i.expected_max), i.booked_by_id ? priceRange(i.offered_min, i.offered_max, "") : "", i.amount ?? "", i.notes,
+    STATUS[i.status].label, i.booked_by_name || "", i.collected_by || "", i.collected_at || "", priceRange(i.expected_min, i.expected_max), i.booked_by_id ? (i.offer_mode === "per_kg" && i.offer_rate != null ? `₹${i.offer_rate}/kg` : priceRange(i.offered_min, i.offered_max, "")) : "", i.amount ?? "", i.notes,
     i.ai ? `${i.ai.item} (${i.ai.confidence}%)` : "",
     i.restored_at || "",
   ]);
@@ -64,7 +65,7 @@ export default function Report() {
           </header>
 
           <section className="mt-6 grid grid-cols-2 gap-5 sm:grid-cols-4">
-            <Stat label="Total recorded" value={kg(s.totals.total_weight)} />
+            <Stat label="Total recorded" value={<>{kg(s.totals.total_weight)}{s.totals.awaiting_weight > 0 && <span className="block font-sans text-[11px] font-semibold text-sky-800">+ {awaitingText(s.totals.awaiting_weight)}</span>}</>} />
             <Stat label="Collected (verified)" value={kg(s.totals.collected_weight)} />
             <Stat label="Diversion rate" value={`${s.totals.diversion_rate}%`} />
             <Stat label="Missed pickup days" value={`${s.totals.missed_days} / ${s.totals.scheduled_days}`} />
@@ -110,7 +111,7 @@ export default function Report() {
                     <tr key={i.id}>
                       <td className="py-1.5 pr-2 font-mono">{i.date.slice(5)}</td>
                       <td className="py-1.5 pr-2">{i.category}</td>
-                      <td className="py-1.5 pr-2 font-mono">{i.est_weight}{i.is_estimated ? " est." : ""}{i.bag_count ? ` (${i.bag_count} bags)` : ""}</td>
+                      <td className="py-1.5 pr-2 font-mono">{i.est_weight == null ? "to be checked" : `${i.est_weight}${i.is_estimated ? " est." : ""}`}{i.bag_count ? ` (${i.bag_count} bags)` : ""}</td>
                       <td className="py-1.5 pr-2 font-mono font-bold">{i.actual_weight ?? "—"}{i.actual_weight != null && i.actual_is_estimated ? " est." : ""}</td>
                       <td className="py-1.5 pr-2">{i.collected_by || "—"}</td>
                       <td className="py-1.5 pr-2 font-mono">{fmtDateTime(i.collected_at)}</td>

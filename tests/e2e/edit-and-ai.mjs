@@ -33,7 +33,7 @@ ok(r.s === 200 && r.d.status === "available", "edit back to Available");
 await j("POST", "/bookings", { taker_id: "tk-cleanearth", pickup_date: today, items: [{ id: e.id }] });
 r = await j("PATCH", `/waste/${e.id}`, { ...base, category: "Plastic", est_weight: 50 });
 ok(r.s === 409, `booked entry can't be edited → "${r.d.detail}"`);
-await j("POST", `/waste/${e.id}/collect`, { collected_by: "Priya", actual_weight: 9, amount: 100 });
+await j("POST", `/waste/${e.id}/collect`, { giver_agreed: true, collected_by: "Priya", actual_weight: 9, amount: 100 });
 r = await j("PATCH", `/waste/${e.id}`, { ...base, category: "Plastic" });
 ok(r.s === 409, `collected entry can't be edited → "${r.d.detail}"`);
 

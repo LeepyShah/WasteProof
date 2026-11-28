@@ -57,7 +57,7 @@ export const POST = route(async (req) => {
     db.waste.unshift(item);
     if (item.status === "available")
       for (const t of db.takers.filter((t) => canTake(t, item.category)))
-        notify(db, "taker", t.id, "new_listing", `New: ${item.category}, ~${kg(item.est_weight)} at ${site.org} (${site.area}).`, "/taker/market", item.id);
+        notify(db, "taker", t.id, "new_listing", `New: ${item.category}, ${item.est_weight != null ? `~${kg(item.est_weight)}` : "weight to be checked"} at ${site.org} (${site.area}).`, "/taker/market", item.id);
     return item;
   });
 });

@@ -20,6 +20,8 @@ export const clearBooking = (i: WasteItem) => {
   i.booking_id = null;
   i.offered_min = null;
   i.offered_max = null;
+  i.offer_mode = null;
+  i.offer_rate = null;
   i.handover_mode = null;
   i.pickup_time_from = null;
   i.pickup_time_to = null;

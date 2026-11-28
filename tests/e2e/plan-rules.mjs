@@ -41,10 +41,10 @@ r = await j("POST", "/bookings", { taker_id: "tk-mitti", pickup_date: tomorrow, 
 ok(r.status === 422, `wet waste booked for tomorrow rejected → "${r.data.detail}"`);
 r = await j("POST", "/bookings", { taker_id: "tk-mitti", pickup_date: today, items: [{ id: wet.id }] });
 ok(r.status === 200, "wet waste booked for today accepted");
-r = await j("POST", `/waste/${wet.id}/collect`, { collected_by: "Suresh", actual_weight: 11, actual_is_estimated: true, collected_at: new Date(Date.now() + 864e5).toISOString() });
+r = await j("POST", `/waste/${wet.id}/collect`, { giver_agreed: true, collected_by: "Suresh", actual_weight: 11, actual_is_estimated: true, collected_at: new Date(Date.now() + 864e5).toISOString() });
 ok(r.status === 422, "pickup time in the future rejected");
 const at = new Date(Date.now() - 60_000).toISOString();
-r = await j("POST", `/waste/${wet.id}/collect`, { collected_by: "Suresh Gowda", actual_weight: 11, actual_is_estimated: true, collected_at: at, amount: null });
+r = await j("POST", `/waste/${wet.id}/collect`, { giver_agreed: true, collected_by: "Suresh Gowda", actual_weight: 11, actual_is_estimated: true, collected_at: at, amount: null });
 ok(r.status === 200 && r.data.actual_is_estimated === true && r.data.collected_at === at, "pickup record saves who, when (custom time), weight (estimated), amount");
 
 const compost = await mk("Ready compost");

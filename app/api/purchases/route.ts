@@ -2,6 +2,7 @@ import { istDate } from "@/lib/dates";
 import { HttpError, read } from "@/lib/server/db";
 import { route } from "@/lib/server/http";
 import { requireTaker } from "@/lib/server/registry";
+import { knownWeight } from "@/lib/weight";
 import type { Purchase, PurchasesResponse } from "@/lib/types";
 import { getAuth, requireActor } from "@/lib/server/auth";
 
@@ -31,7 +32,7 @@ export const GET = route(async (req) => {
       site_id: i.site_id,
       site_name: i.site_name,
       category: i.category,
-      weight: i.actual_weight ?? i.est_weight,
+      weight: knownWeight(i),
       weight_estimated: i.actual_weight == null ? i.is_estimated : i.actual_is_estimated,
       paid: i.amount,
       payment_status: i.payment_status ?? null,
@@ -43,7 +44,7 @@ export const GET = route(async (req) => {
   const cats = new Map<string, { category: string; weight: number; paid: number; count: number }>();
   for (const p of rows) {
     const c = cats.get(p.category) ?? { category: p.category, weight: 0, paid: 0, count: 0 };
-    c.weight += p.weight;
+    c.weight += p.weight ?? 0;
     c.paid += p.paid ?? 0;
     c.count++;
     cats.set(p.category, c);
@@ -54,7 +55,8 @@ export const GET = route(async (req) => {
     rows,
     by_category: [...cats.values()].map((c) => ({ ...c, weight: r1(c.weight) })).sort((a, b) => b.paid - a.paid || b.weight - a.weight),
     totals: {
-      weight: r1(rows.reduce((s, p) => s + p.weight, 0)),
+      weight: r1(rows.reduce((s, p) => s + (p.weight ?? 0), 0)),
+      awaiting_weight: rows.filter((p) => p.weight == null).length,
       paid: rows.reduce((s, p) => s + (p.paid ?? 0), 0),
       count: rows.length,
       unpaid_count: rows.filter((p) => p.paid == null).length,

@@ -65,7 +65,7 @@ create table if not exists public.waste_entries (
   site_area            text,
   date                 date not null,
   category             text not null,
-  est_weight           double precision not null check (est_weight > 0),
+  est_weight           double precision check (est_weight is null or est_weight > 0),  -- null = weight unknown, checked at pickup
   is_estimated         boolean not null default true,
   bag_count            integer,
   notes                text,
@@ -78,6 +78,9 @@ create table if not exists public.waste_entries (
   expected_max         integer,
   offered_min          integer,
   offered_max          integer,
+  offer_mode           text check (offer_mode in ('per_kg', 'total')),
+  offer_rate           double precision check (offer_rate is null or offer_rate > 0),  -- ₹ per kg
+  giver_agreed         boolean,
   booking_id           text,
   handover_mode        text check (handover_mode in ('pickup', 'dropoff')),
   pickup_time_from     text,
@@ -132,6 +135,13 @@ create table if not exists public.messages (
   created_at  timestamptz not null default now()
 );
 create index if not exists messages_thread_idx on public.messages (thread, created_at);
+
+-- Upgrades for projects created with an earlier version of this file (no-ops on a fresh install).
+alter table public.waste_entries alter column est_weight drop not null;
+alter table public.waste_entries drop constraint if exists waste_entries_est_weight_check;
+alter table public.waste_entries add column if not exists offer_mode text check (offer_mode in ('per_kg', 'total'));
+alter table public.waste_entries add column if not exists offer_rate double precision check (offer_rate is null or offer_rate > 0);
+alter table public.waste_entries add column if not exists giver_agreed boolean;
 
 -- ── Row-level security ──────────────────────────────────────────
 alter table public.sites          enable row level security;

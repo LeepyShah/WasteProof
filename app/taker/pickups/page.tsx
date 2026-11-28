@@ -11,6 +11,7 @@ import { ScheduleDialog } from "@/components/Handover";
 import { ChatDialog } from "@/components/ChatDialog";
 import { PaymentDialog } from "@/components/Payment";
 import { useT } from "@/lib/i18n";
+import { awaitingText, sumWeights } from "@/lib/weight";
 import { useActivePersona } from "@/components/PersonaContext";
 import { api, errMsg } from "@/lib/api";
 import { inr, kg } from "@/lib/utils";
@@ -33,7 +34,7 @@ export default function TakerPickups() {
   };
 
   const list = items || [];
-  const weight = list.reduce((s, i) => s + (i.actual_weight ?? i.est_weight), 0);
+  const w = sumWeights(list); // unknown weights are counted separately, never as 0 kg
   const amount = list.reduce((s, i) => s + (i.amount || 0), 0);
 
   return (
@@ -42,7 +43,7 @@ export default function TakerPickups() {
       <FilterTabs tabs={TABS} value={tab} onChange={setTab} />
       <div className="mb-6 flex flex-wrap gap-6 rounded-2xl border border-[#E2EBE1] bg-white p-5">
         <div><p className="text-xs uppercase tracking-[0.18em] text-[#526D60]">{t("Items")}</p><p className="font-mono text-3xl font-black">{list.length}</p></div>
-        <div><p className="text-xs uppercase tracking-[0.18em] text-[#526D60]">{tab === "booked" ? "Est. weight" : "Verified weight"}</p><p className="font-mono text-3xl font-black">{kg(weight)}</p></div>
+        <div><p className="text-xs uppercase tracking-[0.18em] text-[#526D60]">{tab === "booked" ? "Est. weight" : "Verified weight"}</p><p className="font-mono text-3xl font-black">{kg(w.kg)}</p>{w.unknown > 0 && <p className="text-[11px] text-sky-800">+ {awaitingText(w.unknown)}</p>}</div>
         {tab === "collected" && <div><p className="text-xs uppercase tracking-[0.18em] text-[#526D60]">{t("Paid to sites")}</p><p className="font-mono text-3xl font-black">{inr(amount)}</p></div>}
       </div>
       {items === null ? <Skeleton /> : list.length === 0 ? <Empty text={tab === "booked" ? "No upcoming pickups. Book something from Available." : "No collections yet."} /> : (

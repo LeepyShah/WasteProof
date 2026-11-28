@@ -81,9 +81,9 @@ r = await j("POST", "/bookings", { taker_id: seva.id, pickup_date: tomorrow, ite
 ok(r.s === 200, "Seva requests the chairs (₹100–300 offer)");
 
 // ── Collect + final price → purchases ───────────────────────
-r = await j("POST", `/waste/${plastic.id}/collect`, { collected_by: "Raju", actual_weight: 9.5, amount: 90 });
+r = await j("POST", `/waste/${plastic.id}/collect`, { giver_agreed: true, collected_by: "Raju", actual_weight: 9.5, amount: 90 });
 ok(r.s === 200 && r.d.amount === 90, "plastic collected, final ₹90");
-r = await j("POST", `/waste/${glass.id}/collect`, { collected_by: "Raju", actual_weight: 10.2, amount: 30, actual_is_estimated: true });
+r = await j("POST", `/waste/${glass.id}/collect`, { giver_agreed: true, collected_by: "Raju", actual_weight: 10.2, amount: 30, actual_is_estimated: true });
 ok(r.s === 200, "glass collected, final ₹30 (weight estimated)");
 const pur = (await j("GET", `/purchases?taker_id=${kabadi.id}&month=${today.slice(0, 7)}`)).d;
 ok(pur.totals.count === 2 && pur.totals.paid === 120 && pur.by_category.find((c) => c.category === "Plastic").paid === 90,

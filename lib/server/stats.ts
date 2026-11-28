@@ -1,8 +1,11 @@
 import { istDate } from "../dates";
 import type { Giver, Stats, WasteItem } from "../types";
+import { knownWeight } from "../weight";
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
-const w = (i: WasteItem) => i.actual_weight ?? i.est_weight;
+// Known weight in kg, or 0 for "not known yet" — only used inside sums; unknowns are counted separately
+// (awaiting_weight) so a missing weight is never shown as 0 kg.
+const w = (i: WasteItem) => knownWeight(i) ?? 0;
 const PENDING = new Set(["logged", "available", "booked"]);
 
 /**
@@ -53,8 +56,8 @@ export function computeStats(all: WasteItem[], site: Giver, month: string): Stat
   const collected_weight = r1(collectedItems.reduce((s, i) => s + w(i), 0));
   // Estimate accuracy only makes sense when the pickup weight came from a real scale.
   const accs = collectedItems
-    .filter((i) => i.actual_weight != null && !i.actual_is_estimated && i.est_weight > 0)
-    .map((i) => Math.max(0, 100 - (Math.abs(i.actual_weight! - i.est_weight) / i.est_weight) * 100));
+    .filter((i) => i.actual_weight != null && !i.actual_is_estimated && i.est_weight != null && i.est_weight > 0)
+    .map((i) => Math.max(0, 100 - (Math.abs(i.actual_weight! - i.est_weight!) / i.est_weight!) * 100));
 
   const loggedDays = new Set(items.map((i) => i.date)).size;
 
@@ -82,6 +85,7 @@ export function computeStats(all: WasteItem[], site: Giver, month: string): Stat
       scheduled_days: scheduledSoFar,
       pickup_days_done: doneSoFar,
       logged_days: loggedDays,
+      awaiting_weight: items.filter((i) => i.status !== "missed" && knownWeight(i) == null).length,
       amount: items.reduce((s, i) => s + (i.amount || 0), 0),
       diversion_rate: total_weight ? r1((collected_weight / total_weight) * 100) : 0,
       weight_accuracy: accs.length ? r1(accs.reduce((a, b) => a + b, 0) / accs.length) : null,

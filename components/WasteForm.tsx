@@ -61,6 +61,7 @@ interface Form {
   date: string;
   category: string;
   est_weight: number;
+  weight_unknown: boolean; // "I don't know the weight" — checked at pickup
   is_estimated: boolean;
   bag_count: string;
   notes: string;
@@ -69,10 +70,11 @@ interface Form {
 }
 
 // Wet waste and clothes are usually given free; sellable waste gets a price range.
-const defaultPrice = (cat: string): PriceMode => ([WET, "Textile & Fabric"].includes(cat) ? "free" : "open");
+// Price is never forced: default "Open to offers" (the giver can still pick Free or a range).
+const defaultPrice = (): PriceMode => "open";
 const isStock = (url: string) => Object.values(PHOTOS).includes(url);
 
-const blank = (): Form => ({ price: "free", price_min: "", price_max: "", date: today(), category: WET, est_weight: 10, is_estimated: true, bag_count: "", notes: "", photo_url: "", make_available: true });
+const blank = (): Form => ({ price: "open", price_min: "", price_max: "", date: today(), category: WET, est_weight: 10, weight_unknown: false, is_estimated: true, bag_count: "", notes: "", photo_url: "", make_available: true });
 
 /** Turn a saved entry back into form values (for editing). */
 const fromItem = (i: WasteItem): Form => ({
@@ -81,7 +83,8 @@ const fromItem = (i: WasteItem): Form => ({
   price_max: i.expected_max != null && !(i.expected_min === 0 && i.expected_max === 0) ? String(i.expected_max) : "",
   date: i.date,
   category: i.category,
-  est_weight: i.est_weight,
+  est_weight: i.est_weight ?? 10,
+  weight_unknown: i.est_weight == null,
   is_estimated: i.is_estimated,
   bag_count: i.bag_count == null ? "" : String(i.bag_count),
   notes: i.notes,
@@ -110,7 +113,7 @@ export function WasteForm({ siteId, initial, onSaved }: { siteId: string; initia
     setForm((f) => ({
       ...f,
       category: s.result.category,
-      ...(f.price === "range" ? {} : { price: defaultPrice(s.result.category) }),
+      ...(f.price === "range" ? {} : { price: defaultPrice() }),
       est_weight: s.result.est_weight,
       is_estimated: true, // an AI guess from a photo is never a scale reading
       notes: f.notes.trim() && f.notes !== scan?.result.notes && f.notes !== initial?.notes ? f.notes : s.result.notes,
@@ -138,7 +141,10 @@ export function WasteForm({ siteId, initial, onSaved }: { siteId: string; initia
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (hazardBlocked) return toast.error("This looks like hazardous waste and can't be listed.");
-    if (!(form.est_weight > 0)) return toast.error("Enter a weight above 0");
+    if (!form.weight_unknown && !(form.est_weight > 0)) return toast.error("Enter a weight above 0 — or tick “I don't know the weight”");
+    // Without a weight the taker decides from the photo, so a real photo is required.
+    if (form.weight_unknown && (!form.photo_url || isStock(form.photo_url)))
+      return toast.error("Add a photo of the waste (Snap a photo above) — takers need to see it when the weight isn't known");
     const bags = form.bag_count.trim() === "" ? null : Number(form.bag_count);
     if (bags != null && !(Number.isInteger(bags) && bags > 0)) return toast.error("Bags/bins must be a whole number");
     if (priceBad) return toast.error("Expected price: “from” can't be more than “to”");
@@ -147,7 +153,7 @@ export function WasteForm({ siteId, initial, onSaved }: { siteId: string; initia
     try {
       const expected =
         form.price === "free" ? [0, 0] : form.price === "open" ? [null, null] : [form.price_min === "" ? null : Number(form.price_min), form.price_max === "" ? null : Number(form.price_max)];
-      const payload = { ...form, bag_count: bags, site_id: siteId, ai: aiTag, expected_min: expected[0], expected_max: expected[1] };
+      const payload = { ...form, est_weight: form.weight_unknown ? null : form.est_weight, bag_count: bags, site_id: siteId, ai: aiTag, expected_min: expected[0], expected_max: expected[1] };
       const saved = editing ? await api.patch<WasteItem>(`/waste/${initial!.id}`, payload) : await api.post<WasteItem>("/waste", payload);
       toast.success(editing ? "Changes saved" : form.make_available ? "Logged and listed for takers" : "Logged (not yet listed)");
       if (!editing) {
@@ -188,7 +194,7 @@ export function WasteForm({ siteId, initial, onSaved }: { siteId: string; initia
           onChange={(v) => setForm((f) => ({
             ...f, category: v,
             // Keep a price the user typed; otherwise suggest the usual one for this type.
-            ...(f.price === "range" ? {} : { price: defaultPrice(v) }),
+            ...(f.price === "range" ? {} : { price: defaultPrice() }),
             // Keep a real photo; swap a stock photo for the new category's.
             photo_url: f.photo_url && !isStock(f.photo_url) ? f.photo_url : "",
           }))} />
@@ -204,19 +210,36 @@ export function WasteForm({ siteId, initial, onSaved }: { siteId: string; initia
         )}
       </div>
       <div className="grid gap-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <Label>{form.is_estimated ? "Estimated weight (kg)" : "Weight on scale (kg)"}</Label>
-          <label className="flex items-center gap-2 text-xs font-semibold text-[#526D60]">
-            {t("Weighed on a scale")}
-            <Switch checked={!form.is_estimated} onCheckedChange={(v) => set("is_estimated", !v)} />
-          </label>
-        </div>
-        <WeightStepper value={form.est_weight} onChange={(v) => set("est_weight", v)} />
+        <label className="flex items-center justify-between gap-4 rounded-xl border border-[#E2EBE1] p-3">
+          <span>
+            <span className="block text-sm font-bold">I don&apos;t know the weight</span>
+            <span className="text-xs text-[#526D60]">The taker checks it at pickup. A photo is then required.</span>
+          </span>
+          <Switch checked={form.weight_unknown} onCheckedChange={(v) => set("weight_unknown", v)} aria-label="I don't know the weight" />
+        </label>
+        {form.weight_unknown ? (
+          <p className={`rounded-lg px-3 py-2 text-xs ${form.photo_url && !isStock(form.photo_url) ? "bg-emerald-50 text-emerald-900" : "bg-amber-50 text-amber-900"}`}>
+            {form.photo_url && !isStock(form.photo_url)
+              ? "Photo added — takers will see it and the weight will show as “to be checked at pickup”."
+              : "Add a photo with “Snap a photo” at the top — it's required when the weight isn't known."}
+          </p>
+        ) : (
+          <>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Label>{form.is_estimated ? "Estimated weight (kg)" : "Weight on scale (kg)"}</Label>
+              <label className="flex items-center gap-2 text-xs font-semibold text-[#526D60]">
+                {t("Weighed on a scale")}
+                <Switch checked={!form.is_estimated} onCheckedChange={(v) => set("is_estimated", !v)} />
+              </label>
+            </div>
+            <WeightStepper value={form.est_weight} onChange={(v) => set("est_weight", v)} />
+          </>
+        )}
         <div className="flex flex-wrap items-center gap-3">
           <Label htmlFor="bag-count" className="text-xs text-[#526D60]">{t("Bags / bins")}</Label>
           <Input id="bag-count" type="number" min="1" step="1" inputMode="numeric" placeholder="e.g. 3" value={form.bag_count}
             onChange={(e) => set("bag_count", e.target.value)} className="h-9 w-24 font-mono" />
-          {form.is_estimated && <span className="text-xs text-amber-800">{t("No scale? Count bags or bins. The weight will show as estimated.")}</span>}
+          {form.is_estimated && !form.weight_unknown && <span className="text-xs text-amber-800">{t("No scale? Count bags or bins. The weight will show as estimated.")}</span>}
         </div>
       </div>
       <div className="grid gap-2">

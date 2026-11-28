@@ -28,7 +28,8 @@ export interface DB {
 // v3 = givers/takers stored in the DB (registration), prices, multi-item bookings.
 // v4 = handover plan: taker comes (pickup) or site drops off, with time window; takers get an address.
 // v5 = notifications, chat, map locations, UPI payment status.
-const VERSION = 5;
+// v6 = unknown weight (est_weight may be null), offer per kg or total, giver agreement at pickup.
+const VERSION = 6;
 
 /** Bring older records up to the current shape instead of throwing data away. */
 function migrate(db: DB): DB {
@@ -59,6 +60,10 @@ function migrate(db: DB): DB {
     i.payment_ref ??= null;
     i.paid_at ??= i.payment_status === "paid" ? i.collected_at : null;
     i.paid_marked_by ??= null;
+    // Before v6 every offer was one total amount.
+    i.offer_mode ??= i.offered_min != null || i.offered_max != null ? "total" : null;
+    i.offer_rate ??= null;
+    i.giver_agreed ??= null;
   }
   // Demo takers gain their drop-off address; registered ones default to "no drop-offs".
   for (const t of db.takers) {

@@ -14,6 +14,7 @@ import { CATEGORY } from "@/lib/wp";
 import { fmtDateTime, inr, kg, thisMonth } from "@/lib/utils";
 import type { Stats } from "@/lib/types";
 import { useT } from "@/lib/i18n";
+import { awaitingText } from "@/lib/weight";
 
 const Metric = ({ icon: Icon, label, value, sub, tone }: { icon: LucideIcon; label: string; value: React.ReactNode; sub: string; tone: string }) => (
   <div className="rise rounded-2xl border border-[#E2EBE1] bg-white p-5 md:col-span-3">
@@ -66,7 +67,7 @@ export default function Dashboard() {
       </PageHead>
       {!s ? <Skeleton h="h-96" /> : (
         <div className="grid gap-5 md:grid-cols-12">
-          <Metric icon={Scale} label={t("Total waste")} value={kg(s.totals.total_weight)} sub={`${s.totals.total_items} entries`} tone="bg-[#D8F3DC] text-[#1B4332]" />
+          <Metric icon={Scale} label={t("Total waste")} value={kg(s.totals.total_weight)} sub={`${s.totals.total_items} entries${s.totals.awaiting_weight ? ` · ${awaitingText(s.totals.awaiting_weight)}` : ""}`} tone="bg-[#D8F3DC] text-[#1B4332]" />
           <Metric icon={PackageCheck} label={t("Collected")} value={s.totals.collected_items} sub={`${kg(s.totals.collected_weight)} verified · ${s.totals.diversion_rate}%`} tone="bg-teal-100 text-teal-800" />
           <Metric icon={Hourglass} label={t("Pending")} value={s.totals.pending_items} sub={`${s.totals.booked_items} booked for pickup`} tone="bg-blue-100 text-blue-800" />
           <Metric icon={CalendarX} label={t("Missed days")} value={s.totals.missed_days} sub={`of ${s.totals.scheduled_days} scheduled pickup days · ${s.totals.missed_items} items missed`} tone="bg-red-100 text-red-700" />

@@ -59,7 +59,7 @@ ok(r.s === 409, `no chat before anyone books → "${r.d.detail}"`);
 // ── Payments ────────────────────────────────────────────────
 const glass = (await j("POST", "/waste", { site_id: site.id, date: today, category: "Glass", est_weight: 10, expected_min: 20, expected_max: 30, notes: "TEST pay" })).d;
 await j("POST", "/bookings", { taker_id: "tk-cleanearth", pickup_date: tomorrow, items: [{ id: glass.id }] });
-r = await j("POST", `/waste/${glass.id}/collect`, { by: "taker", collected_by: "Priya", actual_weight: 10, amount: 25, paid: false });
+r = await j("POST", `/waste/${glass.id}/collect`, { giver_agreed: true, by: "taker", collected_by: "Priya", actual_weight: 10, amount: 25, paid: false });
 ok(r.s === 200 && r.d.payment_status === "unpaid", "collected with ₹25 to pay later → 'unpaid'");
 r = await j("POST", `/waste/${glass.id}/payment`, { by: "taker", actor_id: "tk-seva", method: "upi" });
 ok(r.s === 403, "another taker can't mark it paid");
@@ -70,11 +70,11 @@ r = await j("POST", `/waste/${glass.id}/payment`, { by: "giver", actor_id: site.
 ok(r.s === 409, `can't pay twice → "${r.d.detail}"`);
 const p2 = (await j("POST", "/waste", { site_id: site.id, date: today, category: "Plastic", est_weight: 4, notes: "TEST pay" })).d;
 await j("POST", "/bookings", { taker_id: "tk-cleanearth", pickup_date: tomorrow, items: [{ id: p2.id }] });
-r = await j("POST", `/waste/${p2.id}/collect`, { by: "giver", collected_by: "Priya", actual_weight: 4, amount: 48, paid: true, payment_method: "cash" });
+r = await j("POST", `/waste/${p2.id}/collect`, { giver_agreed: true, by: "giver", collected_by: "Priya", actual_weight: 4, amount: 48, paid: true, payment_method: "cash" });
 ok(r.s === 200 && r.d.payment_status === "paid" && r.d.payment_method === "cash" && r.d.paid_marked_by === "giver", "paid in cash at pickup");
 const p3 = (await j("POST", "/waste", { site_id: site.id, date: today, category: "Plastic", est_weight: 4, notes: "TEST pay" })).d;
 await j("POST", "/bookings", { taker_id: "tk-cleanearth", pickup_date: tomorrow, items: [{ id: p3.id }] });
-r = await j("POST", `/waste/${p3.id}/collect`, { by: "taker", collected_by: "Priya", actual_weight: 4, amount: 0 });
+r = await j("POST", `/waste/${p3.id}/collect`, { giver_agreed: true, by: "taker", collected_by: "Priya", actual_weight: 4, amount: 0 });
 ok(r.s === 200 && r.d.payment_status === null, "free pickup → no payment status");
 r = await j("POST", `/waste/${p3.id}/payment`, { by: "taker", actor_id: "tk-cleanearth", method: "cash" });
 ok(r.s === 409, "nothing to pay for a free item");

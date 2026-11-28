@@ -19,7 +19,8 @@ interface BookingBody {
   handover_mode?: HandoverMode;
   time_from?: string | null;
   time_to?: string | null;
-  items: { id: string; offered_min?: number | null; offered_max?: number | null }[];
+  // Per item: one total amount (offered_min/max) OR a rate per kg (offer_mode "per_kg" + offer_rate).
+  items: { id: string; offer_mode?: "per_kg" | "total" | null; offer_rate?: number | null; offered_min?: number | null; offered_max?: number | null }[];
 }
 
 /**
@@ -39,7 +40,15 @@ export const POST = route(async (req) => {
   const ids = new Set(b.items.map((x) => x.id));
   if (ids.size !== b.items.length) throw new HttpError(422, "The same item was selected twice");
   // Validate offers before touching the database.
-  const offers = new Map(b.items.map((x) => [x.id, parseRange(x.offered_min, x.offered_max, "Your offer")]));
+  type Offer = { mode: "per_kg" | "total"; rate: number | null; range: [number | null, number | null] };
+  const offers = new Map<string, Offer>(b.items.map((x): [string, Offer] => {
+    if (x.offer_mode === "per_kg") {
+      const rate = Number(x.offer_rate);
+      if (!(rate > 0) || rate > 100_000) throw new HttpError(422, "Your offer: enter a rate per kg above ₹0");
+      return [x.id, { mode: "per_kg", rate: Math.round(rate * 100) / 100, range: [null, null] }];
+    }
+    return [x.id, { mode: "total", rate: null, range: parseRange(x.offered_min, x.offered_max, "Your offer") }];
+  }));
 
   return write((db) => {
     const taker = requireTaker(db, b.taker_id);
@@ -67,9 +76,10 @@ export const POST = route(async (req) => {
     const booking_id = randomUUID();
     const now = new Date().toISOString();
     for (const i of list) {
-      let [omin, omax] = offers.get(i.id)!;
+      const o = offers.get(i.id)!;
+      let [omin, omax] = o.range;
       // No offer typed: accept the site's expected range (or free).
-      if (omin == null && i.expected_min != null) [omin, omax] = [i.expected_min, i.expected_max];
+      if (o.mode === "total" && omin == null && i.expected_min != null) [omin, omax] = [i.expected_min, i.expected_max];
       i.status = "booked";
       i.booking_id = booking_id;
       i.booked_by_id = taker.id;
@@ -78,6 +88,8 @@ export const POST = route(async (req) => {
       i.booking_note = (b.note || "").slice(0, 500);
       i.offered_min = omin;
       i.offered_max = omax;
+      i.offer_mode = o.mode === "per_kg" ? "per_kg" : omin != null ? "total" : null;
+      i.offer_rate = o.rate;
       applySchedule(i, plan, "taker"); // proposed until the site confirms
     }
     const where = plan.mode === "dropoff" ? "site drops off" : "taker comes to you";

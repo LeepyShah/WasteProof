@@ -13,7 +13,14 @@ import { supabaseEnabled } from "./supabase";
 // module-level cache gives each route its own stale copy, and file mtimes on Windows
 // are too coarse to detect two writes a few ms apart. Reading the file per request
 // (a few ms for a few hundred rows) is always correct.
-const DB_PATH = path.join(process.cwd(), "data", "db.json");
+// On Vercel (and other serverless hosts) the project folder is read-only, so demo
+// mode keeps its file in /tmp. That copy is per server instance and can reset on a
+// cold start — fine for a demo; use Supabase mode for data that must persist.
+const DB_PATH = process.env.VERCEL
+  ? path.join("/tmp", "wasteproof", "db.json")
+  : path.join(process.cwd(), "data", "db.json");
+if (process.env.VERCEL && !supabaseEnabled)
+  console.warn("[WasteProof] Demo mode on Vercel: data lives in /tmp and can reset. Add the Supabase keys to keep data.");
 
 export interface DB {
   version?: number;

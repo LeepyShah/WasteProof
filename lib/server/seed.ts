@@ -1,4 +1,3 @@
-import { randomUUID } from "crypto";
 import { PHOTOS, RESTRICTED, WET } from "../constants";
 import { addDays, istDate, istInstant, weekday } from "../dates";
 import type { Giver, Taker, WasteItem } from "../types";
@@ -58,6 +57,11 @@ export function generateSeed(sites: Giver[], takers: Taker[], days = 58): WasteI
   const bookingIds = new Map<string, string>(); // site|taker|day → one request
   const plans = new Map<string, { mode: "pickup" | "dropoff"; from: string; to: string; note: string }>();
 
+  // Deterministic ids (not random UUIDs): every server instance that seeds on the same day
+  // produces identical data, so an id listed by one instance exists on the others too.
+  let seq = 0;
+  const seedId = (prefix: string) => `${prefix}-${today}-${(++seq).toString(36).padStart(4, "0")}`;
+
   for (const site of sites) {
     if (!PROFILE[site.id]) continue;
     // Scheduled pickup days in the window, with ~6% where the collector never came.
@@ -95,7 +99,7 @@ export function generateSeed(sites: Giver[], takers: Taker[], days = 58): WasteI
         const expected_max = rate == null ? 0 : open ? null : round10(rate * est * 1.2);
 
         const item: WasteItem = {
-          id: randomUUID(), site_id: site.id, site_name: site.org, site_area: site.area, date, category,
+          id: seedId("seed"), site_id: site.id, site_name: site.org, site_area: site.area, date, category,
           est_weight: est, is_estimated: !scale, bag_count: bags, notes: pick(NOTES[category]), photo_url: PHOTOS[category],
           status: "available", ai: null,
           expected_min, expected_max, offered_min: null, offered_max: null, booking_id: null,
@@ -118,7 +122,7 @@ export function generateSeed(sites: Giver[], takers: Taker[], days = 58): WasteI
           item.booking_note = pick(["Will come with van between 9-11 AM.", "Tempo arriving after lunch.", ""]);
           // Items one taker books from one site for the same day were requested together.
           const key = `${site.id}|${taker.id}|${day}`;
-          if (!bookingIds.has(key)) bookingIds.set(key, randomUUID());
+          if (!bookingIds.has(key)) bookingIds.set(key, seedId("bk"));
           item.booking_id = bookingIds.get(key)!;
           // One request = one handover plan. Some takers ask sites to drop off at their yard/centre.
           if (!plans.has(key)) {

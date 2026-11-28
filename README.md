@@ -81,7 +81,7 @@ npm run dev                     # http://localhost:3000
 |---|---|
 | Framework | **Next.js 16** (App Router) · React 18 · TypeScript 5 |
 | UI | Tailwind CSS 3 · Radix UI primitives · lucide-react icons · sonner toasts |
-| Charts · Maps · QR | Recharts · Leaflet + react-leaflet with OpenStreetMap tiles · qrcode |
+| Charts · Maps · QR | Recharts · Leaflet with OpenStreetMap tiles · qrcode |
 | AI | Google Gemini via `@google/generative-ai` (multi-model, hedged requests) |
 | Data & login | JSON file store (demo) **or** Supabase Postgres + Auth (`@supabase/supabase-js`) behind the same API routes |
 
@@ -258,7 +258,6 @@ In Supabase mode every route checks the signed-in user's role and organisation (
 | sonner | Toasts | MIT |
 | Recharts | Charts | MIT |
 | Leaflet | Maps | BSD-2-Clause |
-| react-leaflet | React bindings for Leaflet | Hippocratic License 2.1 |
 | OpenStreetMap tiles | Map background (attribution shown on the map) | ODbL data / OSM tile usage policy |
 | qrcode | UPI QR codes, generated in the browser | MIT |
 | @supabase/supabase-js · Supabase | Database + login (optional) | MIT · Supabase terms |

@@ -273,3 +273,6 @@ No outside datasets are used; all sample data is generated in `lib/server/seed.t
 ## 📄 License
 
 MIT — see the tools table above for third-party licences.
+
+-----
+Live : https://waste-proof-v1.vercel.app/

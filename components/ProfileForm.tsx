@@ -28,9 +28,19 @@ const Field = ({ id, label, hint, children }: { id?: string; label: string; hint
   </div>
 );
 
+interface FormProps<T> {
+  initial?: T;
+  onSaved: (saved: T) => void;
+  submitLabel: string;
+  /** Extra fields shown at the top of the form (e.g. email + password when signing up). */
+  top?: React.ReactNode;
+  /** Replace the default save (POST/PATCH) — the sign-up form sends account + profile together. */
+  save?: (fields: Record<string, unknown>) => Promise<T>;
+}
+
 /* ── Giver (site) ───────────────────────────────────────────── */
 
-export function GiverForm({ initial, onSaved, submitLabel }: { initial?: Giver; onSaved: (g: Giver) => void; submitLabel: string }) {
+export function GiverForm({ initial, onSaved, submitLabel, top, save }: FormProps<Giver>) {
   const t = useT();
   const [f, setF] = useState({
     org: initial?.org ?? "", type: initial?.type ?? "Society", area: initial?.area ?? "", address: initial?.address ?? "",
@@ -48,7 +58,7 @@ export function GiverForm({ initial, onSaved, submitLabel }: { initial?: Giver; 
     e.preventDefault();
     setBusy(true);
     try {
-      const saved = initial ? await api.patch<Giver>(`/sites/${initial.id}`, f) : await api.post<Giver>("/sites", f);
+      const saved = save ? await save(f) : initial ? await api.patch<Giver>(`/sites/${initial.id}`, f) : await api.post<Giver>("/sites", f);
       onSaved(saved);
     } catch (err) {
       toast.error(errMsg(err));
@@ -59,6 +69,7 @@ export function GiverForm({ initial, onSaved, submitLabel }: { initial?: Giver; 
 
   return (
     <form onSubmit={submit} className="space-y-6">
+      {top}
       <div className="grid gap-4 sm:grid-cols-2">
         <Field id="g-org" label={t("Name of the place")}>
           <Input id="g-org" required value={f.org} onChange={(e) => set("org", e.target.value)} placeholder="e.g. Sunrise Residency Society" className="h-11" />
@@ -109,7 +120,7 @@ export function GiverForm({ initial, onSaved, submitLabel }: { initial?: Giver; 
 
 /* ── Taker ──────────────────────────────────────────────────── */
 
-export function TakerForm({ initial, onSaved, submitLabel }: { initial?: Taker; onSaved: (t: Taker) => void; submitLabel: string }) {
+export function TakerForm({ initial, onSaved, submitLabel, top, save }: FormProps<Taker>) {
   const t = useT();
   const [f, setF] = useState({
     org: initial?.org ?? "", name: initial?.name ?? "", title: initial?.title ?? "",
@@ -135,7 +146,7 @@ export function TakerForm({ initial, onSaved, submitLabel }: { initial?: Taker; 
     e.preventDefault();
     setBusy(true);
     try {
-      const saved = initial ? await api.patch<Taker>(`/takers/${initial.id}`, f) : await api.post<Taker>("/takers", f);
+      const saved = save ? await save(f) : initial ? await api.patch<Taker>(`/takers/${initial.id}`, f) : await api.post<Taker>("/takers", f);
       onSaved(saved);
     } catch (err) {
       toast.error(errMsg(err));
@@ -148,6 +159,7 @@ export function TakerForm({ initial, onSaved, submitLabel }: { initial?: Taker; 
 
   return (
     <form onSubmit={submit} className="space-y-6">
+      {top}
       <Field label={t("What kind of taker are you?")}>
         <div className="grid gap-2 sm:grid-cols-3">
           {(Object.keys(TAKER_TYPES) as TakerType[]).map((tt) => (
